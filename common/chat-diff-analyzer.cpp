@@ -49,6 +49,18 @@ static std::vector<std::function<void(const common_chat_template & tmpl, autopar
               LOG_DBG(ANSI_ORANGE "[Patch: old Qwen/Deepseek thinking template]\n" ANSI_RESET);
           }
       },
+      // WebBrain RingLoop: the generation prompt opens <think> but the template never renders a closing tag,
+      // so the autoparser cannot infer the reasoning tags. Detect that shape and enable them explicitly.
+      [](const common_chat_template & tmpl, autoparser & analysis) -> void {
+          if (tmpl.src.find("<role>ASSISTANT</role><think>") != std::string::npos &&
+              tmpl.src.find("</think>") == std::string::npos &&
+              analysis.reasoning.mode == reasoning_mode::NONE) {
+              analysis.reasoning.mode  = reasoning_mode::TAG_BASED;
+              analysis.reasoning.start = "<think>";
+              analysis.reasoning.end   = "</think>";
+              LOG_DBG(ANSI_ORANGE "[Patch: WebBrain RingLoop thinking template]\n" ANSI_RESET);
+          }
+      },
       // Granite 3.3, with separate reasoning and content markers
       [](const common_chat_template & tmpl, autoparser & analysis) -> void {
           if (tmpl.src.find("Write your thoughts between <think></think> and write your response between "
